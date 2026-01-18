@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>نظام إدارة العيادة الأساسي - Core Clinic Management</title>
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/main.css">
+  <link rel="stylesheet" href="/assets/css/responsive.css">
+</head>
+<body>
+  <header>
+    <nav class="navbar">
+      <div class="navbar-brand">
+        <span>🏥</span>
+        <span data-i18n="dashboard">لوحة التحكم</span>
+      </div>
+      <ul class="navbar-menu">
+        <li><a href="/dashboard" data-navigate data-i18n="dashboard">لوحة التحكم</a></li>
+        <li><a href="/patients" data-navigate data-i18n="patients">المرضى</a></li>
+        <li><a href="/appointments" data-navigate data-i18n="appointments">المواعيد</a></li>
+        <li><a href="/finance" data-navigate data-i18n="finance">النظام المالي</a></li>
+      </ul>
+      <div class="navbar-end">
+        <button class="btn btn-sm" id="langToggle">EN</button>
+        <button class="btn btn-sm" id="themeToggle">🌙</button>
+        <button class="btn btn-danger btn-sm" id="logoutBtn">تسجيل الخروج</button>
+      </div>
+    </nav>
+  </header>
+
+  <aside class="sidebar">
+    <ul class="sidebar-nav">
+      <li><a href="/dashboard" data-navigate class="nav-link active">📊 لوحة التحكم</a></li>
+      <li><a href="/patients" data-navigate class="nav-link">👥 إدارة المرضى</a></li>
+      <li><a href="/appointments" data-navigate class="nav-link">📅 المواعيد</a></li>
+      <li><a href="/medical-records" data-navigate class="nav-link">📋 السجلات الطبية</a></li>
+      <li><a href="/finance" data-navigate class="nav-link">💰 النظام المالي</a></li>
+      <li><a href="/reports" data-navigate class="nav-link">📈 التقارير</a></li>
+      <li><a href="/admin" data-navigate class="nav-link">⚙️ الإدارة</a></li>
+    </ul>
+  </aside>
+
+  <main>
+    <div class="page-container">
+      <!-- Content will be loaded here by router -->
+    </div>
+  </main>
+
+  <footer>
+    <p>&copy; 2026 Core Clinic Management System. جميع الحقوق محفوظة</p>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="/config.js"></script>
+  <script src="/assets/js/storage.js"></script>
+  <script src="/assets/js/utils.js"></script>
+  <script src="/assets/js/permissions.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/api.js"></script>
+  <script src="/assets/js/i18n.js"></script>
+  <script src="/assets/js/audit.js"></script>
+  <script src="/assets/js/router.js"></script>
+  <script src="/assets/js/app.js"></script>
+
+  <script>
+    // Language Toggle
+    document.getElementById('langToggle').addEventListener('click', function() {
+      const currentLang = i18n.getCurrentLanguage();
+      const newLang = currentLang === 'ar' ? 'en' : 'ar';
+      i18n.setLanguage(newLang);
+      this.textContent = newLang === 'ar' ? 'EN' : 'العربية';
+      window.location.reload();
+    });
+
+    // Theme Toggle
+    document.getElementById('themeToggle').addEventListener('click', function() {
+      const html = document.documentElement;
+      const currentTheme = html.getAttribute('data-theme') || 'light';
+      const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+      html.setAttribute('data-theme', newTheme);
+      Storage.setItem('theme', newTheme);
+      this.textContent = newTheme === 'light' ? '🌙' : '☀️';
+      window.dispatchEvent(new CustomEvent('themeChanged', { detail: { theme: newTheme } }));
+    });
+
+    // Logout
+    document.getElementById('logoutBtn').addEventListener('click', function() {
+      const result = Auth.logout();
+      if (result.success) {
+        Router.navigate('/login');
+      }
+    });
+
+    // Load saved theme
+    const savedTheme = Storage.getItem('theme') || 'light';
+    document.documentElement.setAttribute('data-theme', savedTheme);
+  </script>
+</body>
+</html>

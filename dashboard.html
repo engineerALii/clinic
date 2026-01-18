@@ -1,0 +1,282 @@
+<main>
+  <div class="page-container">
+    <div class="page-header">
+      <h1 class="page-title" data-i18n="dashboardTitle">لوحة التحكم</h1>
+      <div class="search-box">
+        <input type="text" id="dashboardSearch" placeholder="بحث سريع...">
+      </div>
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="grid">
+      <div class="stat-card">
+        <div class="stat-label" data-i18n="totalPatients">إجمالي المرضى</div>
+        <div class="stat-value" id="totalPatientsValue">0</div>
+        <div class="stat-change" id="patientsChange">+0%</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-label" data-i18n="totalAppointments">إجمالي المواعيد</div>
+        <div class="stat-value" id="totalAppointmentsValue">0</div>
+        <div class="stat-change" id="appointmentsChange">+0%</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-label" data-i18n="totalRevenue">إجمالي الإيرادات</div>
+        <div class="stat-value" id="totalRevenueValue">$0</div>
+        <div class="stat-change" id="revenueChange">+0%</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-label" data-i18n="pendingAppointments">المواعيد المعلقة</div>
+        <div class="stat-value" id="pendingAppointmentsValue">0</div>
+        <div class="stat-change negative" id="pendingChange">-0%</div>
+      </div>
+    </div>
+
+    <!-- Charts Section -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <h3 style="margin: 0;" data-i18n="appointmentSchedule">جدول المواعيد</h3>
+        </div>
+        <div class="card-body">
+          <canvas id="appointmentChart" height="300"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 style="margin: 0;">توزيع المرضى</h3>
+        </div>
+        <div class="card-body">
+          <canvas id="patientChart" height="300"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recent Activities -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <h3 style="margin: 0;" data-i18n="recentPatients">أحدث المرضى</h3>
+        </div>
+        <div class="card-body">
+          <div id="recentPatientsList" style="max-height: 400px; overflow-y: auto;">
+            <p style="text-align: center; color: var(--text-muted);" data-i18n="noData">لا توجد بيانات</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 style="margin: 0;">الإحصائيات</h3>
+        </div>
+        <div class="card-body">
+          <div id="statisticsContainer"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="card" style="margin-top: var(--spacing-lg);">
+      <div class="card-header">
+        <h3 style="margin: 0;">إجراءات سريعة</h3>
+      </div>
+      <div class="card-body" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--spacing-md);">
+        <button class="btn btn-primary" onclick="Router.navigate('/patients')">
+          👥 إضافة مريض
+        </button>
+        <button class="btn btn-secondary" onclick="Router.navigate('/appointments')">
+          📅 حجز موعد
+        </button>
+        <button class="btn btn-success" onclick="Router.navigate('/finance')">
+          💰 إنشاء فاتورة
+        </button>
+        <button class="btn btn-info" onclick="Router.navigate('/reports')">
+          📊 عرض التقارير
+        </button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+  window.initDashboard = async function() {
+    try {
+      // Get statistics
+      const stats = await API.getStatistics();
+
+      if (stats.success) {
+        // Update stat cards
+        document.getElementById('totalPatientsValue').textContent = stats.data.totalPatients;
+        document.getElementById('totalAppointmentsValue').textContent = stats.data.totalAppointments;
+        document.getElementById('totalRevenueValue').textContent = Utils.formatCurrency(stats.data.totalRevenue);
+        document.getElementById('pendingAppointmentsValue').textContent = stats.data.pendingAppointments;
+      }
+
+      // Load patients
+      const patientsResponse = await API.getPatients();
+      const patients = patientsResponse.data || [];
+
+      // Load appointments
+      const appointmentsResponse = await API.getAppointments();
+      const appointments = appointmentsResponse.data || [];
+
+      // Draw charts
+      drawAppointmentChart(appointments);
+      drawPatientChart(patients);
+
+      // Display recent patients
+      displayRecentPatients(patients.slice(0, 5));
+
+      // Display statistics
+      displayStatistics(stats.data);
+
+      // Log dashboard view
+      AuditLog.log('view', 'Dashboard accessed');
+    } catch (error) {
+      console.error('Dashboard initialization error:', error);
+    }
+  };
+
+  function drawAppointmentChart(appointments) {
+    const canvas = document.getElementById('appointmentChart');
+    if (!canvas) return;
+
+    const ctx = canvas.getContext('2d');
+    const width = canvas.parentElement.offsetWidth - 40;
+    const height = 300;
+    canvas.width = width;
+    canvas.height = height;
+
+    // Group appointments by status
+    const statusCount = {
+      pending: appointments.filter(a => a.status === 'pending').length,
+      completed: appointments.filter(a => a.status === 'completed').length,
+      cancelled: appointments.filter(a => a.status === 'cancelled').length
+    };
+
+    // Draw bar chart
+    const colors = [
+      '#2a7fff', // pending - primary blue
+      '#2ed573', // completed - success green
+      '#ff4757'  // cancelled - danger red
+    ];
+
+    const maxHeight = Math.max(...Object.values(statusCount)) || 1;
+    const labels = ['معلق', 'مكتمل', 'ملغي'];
+    const values = Object.values(statusCount);
+    const barWidth = width / (labels.length * 2);
+    const spacing = width / labels.length;
+
+    ctx.fillStyle = '#f0f2f5';
+    ctx.fillRect(0, 0, width, height);
+
+    // Draw grid
+    ctx.strokeStyle = '#e0e0e0';
+    ctx.lineWidth = 1;
+    for (let i = 1; i < 5; i++) {
+      const y = (height / 5) * i;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      ctx.stroke();
+    }
+
+    // Draw bars
+    values.forEach((value, index) => {
+      const x = spacing * (index + 0.5) - barWidth / 2;
+      const barHeight = (value / maxHeight) * height * 0.8;
+      const y = height - barHeight - 20;
+
+      ctx.fillStyle = colors[index];
+      ctx.fillRect(x, y, barWidth, barHeight);
+
+      // Draw label
+      ctx.fillStyle = '#2c3e50';
+      ctx.font = 'bold 14px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(value, x + barWidth / 2, height - 5);
+      ctx.fillText(labels[index], x + barWidth / 2, height + 15);
+    });
+  }
+
+  function drawPatientChart(patients) {
+    const canvas = document.getElementById('patientChart');
+    if (!canvas) return;
+
+    const ctx = canvas.getContext('2d');
+    const width = canvas.parentElement.offsetWidth - 40;
+    const height = 300;
+    canvas.width = width;
+    canvas.height = height;
+
+    // Simple pie chart representation
+    const total = patients.length || 1;
+    const centerX = width / 2;
+    const centerY = height / 2;
+    const radius = Math.min(width, height) / 3;
+
+    // Draw background
+    ctx.fillStyle = '#f0f2f5';
+    ctx.fillRect(0, 0, width, height);
+
+    // Draw circle
+    ctx.fillStyle = '#2a7fff';
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Draw text
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(total, centerX, centerY);
+
+    ctx.font = '14px sans-serif';
+    ctx.fillStyle = '#2c3e50';
+    ctx.fillText('إجمالي المرضى', centerX, height - 20);
+  }
+
+  function displayRecentPatients(recentPatients) {
+    const container = document.getElementById('recentPatientsList');
+    
+    if (recentPatients.length === 0) {
+      container.innerHTML = '<p style="text-align: center; color: var(--text-muted);">لا توجد بيانات</p>';
+      return;
+    }
+
+    container.innerHTML = recentPatients.map(patient => `
+      <div style="padding: var(--spacing-md); border-bottom: 1px solid var(--border-light); cursor: pointer;" onclick="Router.navigate('/patients')">
+        <div style="font-weight: 600; color: var(--text-primary);">${patient.name || 'مريض'}</div>
+        <div style="font-size: var(--font-sm); color: var(--text-secondary);">${patient.email || ''}</div>
+        <div style="font-size: var(--font-xs); color: var(--text-muted); margin-top: 4px;">${Utils.formatDate(patient.createdAt)}</div>
+      </div>
+    `).join('');
+  }
+
+  function displayStatistics(stats) {
+    const container = document.getElementById('statisticsContainer');
+    
+    const html = `
+      <div style="display: grid; gap: var(--spacing-md);">
+        <div style="padding: var(--spacing-md); background-color: var(--bg-tertiary); border-radius: var(--radius-md); border-left: 4px solid var(--primary);">
+          <div style="font-size: var(--font-sm); color: var(--text-secondary); margin-bottom: 4px;">المرضى النشطين</div>
+          <div style="font-size: 20px; font-weight: bold; color: var(--primary);">${stats.totalPatients}</div>
+        </div>
+        <div style="padding: var(--spacing-md); background-color: var(--bg-tertiary); border-radius: var(--radius-md); border-left: 4px solid var(--success);">
+          <div style="font-size: var(--font-sm); color: var(--text-secondary); margin-bottom: 4px;">المواعيد المكتملة</div>
+          <div style="font-size: 20px; font-weight: bold; color: var(--success);">${stats.totalAppointments}</div>
+        </div>
+        <div style="padding: var(--spacing-md); background-color: var(--bg-tertiary); border-radius: var(--radius-md); border-left: 4px solid var(--warning);">
+          <div style="font-size: var(--font-sm); color: var(--text-secondary); margin-bottom: 4px;">الإيرادات</div>
+          <div style="font-size: 18px; font-weight: bold; color: var(--warning);">${Utils.formatCurrency(stats.totalRevenue)}</div>
+        </div>
+      </div>
+    `;
+
+    container.innerHTML = html;
+  }
+</script>
